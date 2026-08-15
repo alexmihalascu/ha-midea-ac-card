@@ -464,7 +464,6 @@ class MideaAcCard extends HTMLElement {
     this._el.ticks.innerHTML = ticks;
 
     this._el.prog.setAttribute('transform', `rotate(${-90 - ARC * 180})`);
-    this._el.track.setAttribute?.('transform', '');
     const track = this.shadowRoot.querySelector('.track');
     track.setAttribute('transform', `rotate(${-90 - ARC * 180})`);
     track.style.strokeDasharray = `${CIRC * ARC} ${CIRC}`;
