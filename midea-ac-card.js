@@ -7,7 +7,7 @@
  * care aparatul le suportă.
  */
 
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 
 /* Fiecare mod isi aduce culoarea si comportamentul particulelor. */
 const MODES = {
@@ -694,6 +694,20 @@ class MideaAcCard extends HTMLElement {
     this._ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this._w = r.width;
     this._h = r.height;
+
+    // Masor unde e jaluzeaua ca sa stiu de unde pornesc particulele. Altfel
+    // orice schimbare de inaltime a antetului le porneste din locul gresit.
+    const unit = this.shadowRoot.querySelector('.unit');
+    if (unit) {
+      const u = unit.getBoundingClientRect();
+      this._ventY = u.bottom - r.top - 4;
+      this._ventX = u.left - r.left + u.width / 2;
+      this._ventHalf = u.width / 2 - 10;
+    } else {
+      this._ventY = 108;
+      this._ventX = this._w / 2;
+      this._ventHalf = Math.min(220, this._w * 0.68) / 2;
+    }
   }
 
   _pump() {
@@ -716,17 +730,15 @@ class MideaAcCard extends HTMLElement {
   }
 
   _spawn(mode, speed) {
-    // particulele pornesc din dreptul jaluzelei unitatii
-    const cx = this._w / 2;
-    const half = Math.min(220, this._w * 0.68) / 2;
+    const half = this._ventHalf || 90;
     return {
-      x: cx + (Math.random() * 2 - 1) * half * 0.86,
-      y: 108 + Math.random() * 6,
-      vy: (mode.flow === 'up' ? -1 : 1) * (0.25 + Math.random() * 0.5) * speed,
-      vx: (Math.random() * 2 - 1) * 0.22 * speed,
-      r: mode.flow === 'drip' ? 1.1 + Math.random() * 1.2 : 0.9 + Math.random() * 1.8,
+      x: (this._ventX || this._w / 2) + (Math.random() * 2 - 1) * half,
+      y: (this._ventY || 108) + Math.random() * 4,
+      vy: (mode.flow === 'up' ? -1 : 1) * (0.5 + Math.random() * 0.9) * speed,
+      vx: (Math.random() * 2 - 1) * 0.3 * speed,
+      r: mode.flow === 'drip' ? 1.6 + Math.random() * 1.4 : 1.6 + Math.random() * 2.4,
       life: 0,
-      max: 90 + Math.random() * 70,
+      max: 80 + Math.random() * 60,
       sway: Math.random() * Math.PI * 2,
     };
   }
@@ -741,36 +753,49 @@ class MideaAcCard extends HTMLElement {
     const speed = (FAN[s.attributes.fan_mode] || FAN.auto).speed;
 
     this._t += 1;
-    const target = Math.round(26 * speed);
-    if (this._parts.length < target && this._t % 2 === 0) {
+    const target = Math.round(60 * speed);
+    if (this._parts.length < target) {
       this._parts.push(this._spawn(mode, speed));
+      if (speed > 1 && this._parts.length < target) this._parts.push(this._spawn(mode, speed));
     }
 
     const ctx = this._ctx;
     ctx.clearRect(0, 0, this._w, this._h);
     const [r, g, b] = mode.rgb;
+    ctx.lineCap = 'round';
+    ctx.shadowColor = `rgba(${r},${g},${b},0.55)`;
 
     for (let i = this._parts.length - 1; i >= 0; i--) {
       const p = this._parts[i];
       p.life++;
-      p.sway += 0.045;
-      p.x += p.vx + Math.sin(p.sway) * 0.34;
+      p.sway += 0.05;
+      p.x += p.vx + Math.sin(p.sway) * 0.4;
       p.y += p.vy;
-      if (mode.flow === 'drip') p.vy += 0.008;
+      if (mode.flow === 'drip') p.vy += 0.012;
 
       const t = p.life / p.max;
-      if (t >= 1 || p.y > this._h + 8 || p.y < -8) { this._parts.splice(i, 1); continue; }
+      if (t >= 1 || p.y > this._h + 10 || p.y < -10) { this._parts.splice(i, 1); continue; }
 
-      const alpha = Math.sin(Math.PI * t) * 0.55;
-      ctx.beginPath();
+      const alpha = Math.sin(Math.PI * t) * 0.85;
+      ctx.shadowBlur = p.r * 2.5;
+
       if (mode.flow === 'drip') {
-        ctx.ellipse(p.x, p.y, p.r * 0.7, p.r * 1.5, 0, 0, Math.PI * 2);
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, p.r * 0.65, p.r * 1.7, 0, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
+        ctx.fill();
       } else {
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        // dara in urma particulei; lungimea urmeaza viteza, deci treapta de ventilator
+        const len = Math.min(16, Math.abs(p.vy) * 7 + 3);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - p.vx * 3, p.y - Math.sign(p.vy) * len);
+        ctx.strokeStyle = `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
+        ctx.lineWidth = p.r;
+        ctx.stroke();
       }
-      ctx.fillStyle = `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
-      ctx.fill();
     }
+    ctx.shadowBlur = 0;
   }
 }
 
