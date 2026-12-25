@@ -10,6 +10,8 @@ sunt scrise în codul cardului.
 
 Aici dai tu entitățile.
 
+![Captură a cardului, cu date demonstrative](screenshot.png)
+
 ## Ce afișează
 
 Modurile, vitezele de ventilator, preseturile și oscilația se citesc din atributele
